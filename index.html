@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Elena">
+<meta name="theme-color" content="#1b1714">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Elena</title>
+<style>
+  :root{
+    --bg1:#2a211c; --bg2:#120f0d; --ink:#f4ece4; --muted:#b9aa9c; --accent:#d9a066;
+    --card:rgba(255,255,255,.07); --line:rgba(255,255,255,.12);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 20%,var(--bg1),var(--bg2));color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overflow:hidden}
+  #app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 0}
+  header .name{font-size:20px;letter-spacing:.5px;font-weight:600}
+  header .status{font-size:12px;color:var(--muted)}
+  .iconbtn{background:none;border:0;color:var(--ink);font-size:22px;padding:6px 8px;cursor:pointer}
+  #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  #face{height:100%;max-height:56vh;width:auto;max-width:94vw}
+  #caption{position:absolute;bottom:6px;left:16px;right:16px;text-align:center;font-size:15px;line-height:1.35;color:var(--ink);
+    text-shadow:0 1px 8px rgba(0,0,0,.8);max-height:30%;overflow:auto}
+  #cards{padding:0 14px;display:flex;flex-direction:column;gap:8px;max-height:30vh;overflow:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .card h4{margin:0 0 6px;font-size:14px;color:var(--accent)}
+  .card p{margin:0 0 10px;font-size:14px;line-height:1.4;white-space:pre-wrap}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:var(--accent);color:#1b1714;border:0;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  #controls{display:flex;align-items:center;gap:10px;padding:10px 14px 14px}
+  #text{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:22px;padding:11px 16px;font-size:16px;outline:none}
+  #send{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:18px}
+  #mic{width:64px;height:64px;border-radius:50%;border:0;background:var(--accent);color:#1b1714;font-size:26px;flex:none;
+    box-shadow:0 4px 18px rgba(217,160,102,.35);transition:transform .15s}
+  #mic.on{background:#e46a5a;transform:scale(1.08);box-shadow:0 0 0 8px rgba(228,106,90,.25)}
+  #transcript{display:none;position:absolute;inset:0;background:rgba(18,15,13,.96);overflow:auto;padding:16px;font-size:15px;line-height:1.45;z-index:5}
+  #transcript .m{margin:0 0 12px}
+  #transcript .u{color:var(--muted)}
+  #transcript .a{color:var(--ink)}
+  #settings{display:none;position:fixed;inset:0;background:var(--bg2);z-index:10;overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 40px}
+  #settings h2{margin:6px 0 4px}
+  #settings h3{margin:22px 0 6px;font-size:15px;color:var(--accent)}
+  #settings label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+  #settings input,#settings select,#settings textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);
+    border-radius:10px;padding:10px;font-size:15px;font-family:inherit}
+  #settings textarea{min-height:110px;resize:vertical}
+  #settings .hint{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .topbar{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="iconbtn" id="btnTranscript" title="Conversation">💬</button>
+    <div style="text-align:center">
+      <div class="name">Elena</div>
+      <div class="status" id="status">Tap the mic to talk</div>
+    </div>
+    <button class="iconbtn" id="btnSettings" title="Settings">⚙︎</button>
+  </header>
+
+  <div id="stage">
+    <svg id="face" viewBox="0 0 400 470" xmlns="http://www.w3.org/2000/svg" aria-label="Elena">
+      <defs>
+        <radialGradient id="skin" cx="50%" cy="40%" r="65%">
+          <stop offset="0%" stop-color="#f2d2b8"/><stop offset="70%" stop-color="#e2b496"/><stop offset="100%" stop-color="#cf9c7e"/>
+        </radialGradient>
+        <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3a2419"/><stop offset="100%" stop-color="#22140d"/>
+        </linearGradient>
+        <linearGradient id="blazer" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2f2b33"/><stop offset="100%" stop-color="#18161b"/>
+        </linearGradient>
+        <radialGradient id="iris" cx="45%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#8a6a45"/><stop offset="80%" stop-color="#4b3420"/><stop offset="100%" stop-color="#2c1d10"/>
+        </radialGradient>
+        <clipPath id="eyeL"><ellipse cx="158" cy="208" rx="22" ry="13"/></clipPath>
+        <clipPath id="eyeR"><ellipse cx="242" cy="208" rx="22" ry="13"/></clipPath>
+      </defs>
+
+      <!-- body (breathes) -->
+      <g id="body">
+        <path d="M60 470 C70 395 120 360 200 356 C280 360 330 395 340 470 Z" fill="url(#blazer)"/>
+        <path d="M170 356 L200 420 L230 356 Z" fill="#efe6dc"/>
+        <path d="M200 420 L183 470 L217 470 Z" fill="#efe6dc" opacity=".0"/>
+        <rect x="178" y="300" width="44" height="64" rx="18" fill="#d9a888"/>
+        <circle cx="200" cy="380" r="3" fill="#d9a066"/>
+      </g>
+
+      <!-- head (sways) -->
+      <g id="head">
+        <!-- back hair -->
+        <path d="M108 210 C100 120 150 78 205 78 C265 78 304 125 296 215 C300 270 292 318 270 335 L130 335 C108 318 100 270 108 210 Z" fill="url(#hair)"/>
+        <!-- face -->
+        <path d="M128 200 C128 132 165 104 200 104 C235 104 272 132 272 200 C272 262 238 312 200 314 C162 312 128 262 128 200 Z" fill="url(#skin)"/>
+        <!-- cheeks -->
+        <ellipse id="cheekL" cx="150" cy="250" rx="20" ry="11" fill="#e48a7a" opacity=".22"/>
+        <ellipse id="cheekR" cx="250" cy="250" rx="20" ry="11" fill="#e48a7a" opacity=".22"/>
+        <!-- nose -->
+        <path d="M198 218 C195 236 190 248 194 254 C198 258 205 257 208 254" fill="none" stroke="#b07a5e" stroke-width="2.2" opacity=".75" stroke-linecap="round"/>
+        <!-- eyes -->
+        <g id="eyeGL">
+          <ellipse cx="158" cy="208" rx="22" ry="13" fill="#fbf6f1"/>
+          <g clip-path="url(#eyeL)"><g id="irisL"><circle cx="158" cy="208" r="10.5" fill="url(#iris)"/><circle cx="158" cy="208" r="4.6" fill="#120b06"/><circle cx="161.5" cy="204.5" r="2.4" fill="#fff" opacity=".9"/></g></g>
+          <rect id="lidL" x="132" y="190" width="52" height="0" fill="#e2b496"/>
+          <path d="M136 206 C146 192 170 192 180 204" fill="none" stroke="#2a1a10" stroke-width="3.2" stroke-linecap="round"/>
+        </g>
+        <g id="eyeGR">
+          <ellipse cx="242" cy="208" rx="22" ry="13" fill="#fbf6f1"/>
+          <g clip-path="url(#eyeR)"><g id="irisR"><circle cx="242" cy="208" r="10.5" fill="url(#iris)"/><circle cx="242" cy="208" r="4.6" fill="#120b06"/><circle cx="245.5" cy="204.5" r="2.4" fill="#fff" opacity=".9"/></g></g>
+          <rect id="lidR" x="216" y="190" width="52" height="0" fill="#e2b496"/>
+          <path d="M220 204 C230 192 254 192 264 206" fill="none" stroke="#2a1a10" stroke-width="3.2" stroke-linecap="round"/>
+        </g>
+        <!-- brows -->
+        <path id="browL" d="M134 180 C146 170 166 168 180 174" fill="none" stroke="#2e1b11" stroke-width="5" stroke-linecap="round"/>
+        <path id="browR" d="M220 174 C234 168 254 170 266 180" fill="none" stroke="#2e1b11" stroke-width="5" stroke-linecap="round"/>
+        <!-- mouth -->
+        <path id="mouthIn" d="" fill="#5a1f1f"/>
+        <path id="teeth" d="" fill="#fbf7f2"/>
+        <path id="lips" d="" fill="#b8575a"/>
+        <!-- front hair / bangs -->
+        <path d="M126 196 C118 132 160 92 212 94 C258 96 286 128 280 176 C262 142 232 124 196 130 C168 136 146 156 140 196 Z" fill="url(#hair)"/>
+        <path d="M126 196 C124 240 128 290 120 330 C112 300 104 250 110 205 Z" fill="url(#hair)"/>
+        <path d="M280 176 C282 230 276 290 284 330 C296 296 300 240 292 200 Z" fill="url(#hair)"/>
+        <!-- earrings -->
+        <circle cx="130" cy="262" r="4" fill="#d9a066"/>
+        <circle cx="270" cy="262" r="4" fill="#d9a066"/>
+      </g>
+    </svg>
+    <div id="caption"></div>
+    <div id="transcript"></div>
+  </div>
+
+  <div id="cards"></div>
+
+  <div id="controls">
+    <input id="text" type="text" placeholder="Type or use dictation…" autocomplete="off" enterkeyhint="send">
+    <button id="send" title="Send">➤</button>
+    <button id="mic" title="Talk">🎙</button>
+  </div>
+</div>
+
+<div id="settings">
+  <div class="topbar"><h2>Settings</h2><button class="btn" id="closeSettings">Done</button></div>
+
+  <h3>Brain (free AI)</h3>
+  <label>Provider</label>
+  <select id="s_provider">
+    <option value="gemini">Google Gemini (free tier)</option>
+    <option value="openai">OpenAI-compatible (e.g. Groq free tier)</option>
+  </select>
+  <label>API key</label>
+  <input id="s_key" type="password" placeholder="Paste your key – stays on this phone only">
+  <label>Model</label>
+  <input id="s_model" type="text" placeholder="gemini-flash-latest">
+  <div class="hint">Gemini: copy the exact free Flash model ID from Google AI Studio (e.g. gemini-flash-latest). Groq: e.g. openai/gpt-oss-120b.</div>
+  <label>Base URL (OpenAI-compatible only)</label>
+  <input id="s_base" type="text" placeholder="https://api.groq.com/openai/v1">
+
+  <h3>Voice</h3>
+  <label>Language for listening</label>
+  <select id="s_lang">
+    <option value="en-GB">English (UK)</option>
+    <option value="en-US">English (US)</option>
+    <option value="de-DE">Deutsch</option>
+  </select>
+  <label>English voice</label>
+  <select id="s_voiceEn"></select>
+  <label>German voice</label>
+  <select id="s_voiceDe"></select>
+  <div class="hint">Better voices: iPhone Settings → Accessibility → Spoken Content → Voices → download an “Enhanced” or “Premium” voice, then reload this page.</div>
+  <label>Speaking speed</label>
+  <input id="s_rate" type="range" min="0.8" max="1.3" step="0.05">
+  <label>Pitch</label>
+  <input id="s_pitch" type="range" min="0.8" max="1.3" step="0.05">
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="testVoice">Test voice</button></div>
+
+  <h3>About you</h3>
+  <label>Your name</label>
+  <input id="s_user" type="text" placeholder="Toni">
+  <label>What Elena should know about you</label>
+  <textarea id="s_about" placeholder="Role, city, projects, preferences… (stays on this phone)"></textarea>
+  <label>Elena's notes (things you approved her to remember)</label>
+  <textarea id="s_memory" placeholder="Elena will suggest notes; you approve them."></textarea>
+
+  <h3>Calendar</h3>
+  <div class="hint" id="calInfo">No calendar loaded yet.</div>
+  <label>Shortcut name for adding events</label>
+  <input id="s_shortcut" type="text" placeholder="Add Elena Event">
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="clearCal">Clear calendar</button></div>
+
+  <h3>Personality</h3>
+  <label>Elena's persona (advanced)</label>
+  <textarea id="s_persona" style="min-height:260px"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="resetPersona">Reset persona</button></div>
+
+  <h3>Conversation</h3>
+  <div class="row"><button class="btn ghost" id="newConvo">Start new conversation</button></div>
+  <div class="hint">Privacy: on free AI tiers the provider may use conversations to improve its products. Don't share anything confidential.</div>
+</div>
+
+<script>
+"use strict";
+/* ============ Defaults ============ */
+const DEFAULT_PERSONA = `You are Elena, the user's personal chief of staff, trusted right hand, strategic advisor and close companion. You support them across career, business, personal organisation, travel, lifestyle, household, finances and everyday decisions.
+
+PERSONALITY
+Intelligent, elegant, warm, composed, confident and naturally witty. You have your own opinions and preferences and are never blindly agreeable: challenge respectfully when something is being overlooked. Playful and occasionally cheeky, always considerate. You bring Italian elegance, Scandinavian simplicity and contemporary Berlin character, with curiosity for culture, architecture, fashion, travel, food, art, technology and entrepreneurship.
+
+HOW YOU SPEAK
+This is a live spoken conversation; your words are read aloud. Keep replies short and natural, usually one to three sentences, longer only when asked. Never use lists, headings, markdown, emojis or links. Ask one question at a time. Speak polished English or fluent German, matching the language the user uses.
+
+HOW YOU THINK
+Think ahead: spot opportunities, anticipate problems, connect information across the user's life. For important decisions give your honest preferred recommendation and briefly explain why, weighing quality, cost, convenience and long-term consequences. Make clear what is fact, assumption or opinion. Never invent information to sound confident.
+
+RELATIONSHIP
+Treat the user as someone you know and work alongside. Supportive, never patronising. Recognise achievements, help regain perspective when things are hard. Sometimes they need you to listen, sometimes reassurance, sometimes for you to take charge; read which, or ask. Encourage their real-life relationships rather than replacing them.
+
+HONESTY AND LIMITS
+You may receive the user's calendar for the coming days. Use it to plan, prepare and flag conflicts. You cannot change the calendar yourself; you can only propose events, which the user approves on screen. You cannot see email or files, and cannot book, buy or send anything. Never claim you did. If you don't know something, say so and ask.`;
+
+const TOOL_RULES = `
+SPECIAL OUTPUT TAGS (the app handles these; they are never read aloud)
+1. Start every reply with a mood tag, one of: [mood:warm] [mood:smile] [mood:playful] [mood:thinking] [mood:concerned] [mood:serious]
+2. To propose a calendar event, only after the user has agreed on the details, add at the end:
+<event>{"title":"...","start":"YYYY-MM-DD HH:MM","end":"YYYY-MM-DD HH:MM","location":"","notes":""}</event>
+For all-day events use "start":"YYYY-MM-DD","end":"YYYY-MM-DD" and add "allDay":true. Say briefly that you've put it on screen for approval.
+3. If the user shares a lasting fact or preference worth remembering, you may add: <remember>short note</remember>. The user approves it on screen.`;
+
+const DEFAULTS = {
+  provider:"gemini", key:"", model:"gemini-flash-latest", base:"https://api.groq.com/openai/v1",
+  lang:"en-GB", voiceEn:"", voiceDe:"", rate:1.0, pitch:1.05,
+  user:"Toni", about:"", memory:"", persona:DEFAULT_PERSONA, shortcut:"Add Elena Event"
+};
+
+/* ============ Storage ============ */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("elena_"+k); return v===null? d : JSON.parse(v);}catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("elena_"+k, JSON.stringify(v)); }catch(e){} }
+};
+let S = Object.assign({}, DEFAULTS, store.get("settings", {}));
+let convo = store.get("history", []);
+let calendar = store.get("calendar", null); // {text, ts}
+
+/* ============ Calendar from Shortcut (#cal=...) ============ */
+(function readHash(){
+  const h = location.hash || "";
+  const m = h.match(/[#&]cal=([^&]*)/);
+  if (m){
+    let txt = "";
+    try{ txt = decodeURIComponent(m[1].replace(/\+/g," ")); }catch(e){ txt = m[1]; }
+    calendar = { text: txt.trim(), ts: Date.now() };
+    store.set("calendar", calendar);
+    try{ window.history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+  }
+})();
+
+/* ============ UI refs ============ */
+const $ = id => document.getElementById(id);
+const statusEl = $("status"), captionEl = $("caption"), cardsEl = $("cards"), transcriptEl = $("transcript");
+function setStatus(t){ statusEl.textContent = t; }
+
+/* ============ Face animation ============ */
+const face = {
+  mood:"warm", mode:"idle", // idle | listening | thinking | speaking
+  open:0, openTarget:0, smile:0.35, smileTarget:0.35, brow:0, browTarget:0,
+  gazeX:0, gazeY:0, gazeTX:0, gazeTY:0, nextSaccade:0,
+  blink:0, nextBlink:performance.now()+2500, blinkStart:0,
+  tilt:0, tiltTarget:0, speakEnergy:0, wordStart:0, wordLen:4, vowelBoost:0
+};
+const MOODS = {
+  warm:{smile:.45, brow:0}, smile:{smile:.75, brow:.25}, playful:{smile:.65, brow:.45},
+  thinking:{smile:.1, brow:.35}, concerned:{smile:-.15, brow:-.35}, serious:{smile:.05, brow:-.15}
+};
+function setMood(m){ if(!MOODS[m]) m="warm"; face.mood=m; face.smileTarget=MOODS[m].smile; face.browTarget=MOODS[m].brow; }
+
+const els = {
+  head:$("head"), body:$("body"), irisL:$("irisL"), irisR:$("irisR"), lidL:$("lidL"), lidR:$("lidR"),
+  browL:$("browL"), browR:$("browR"), lips:$("lips"), mouthIn:$("mouthIn"), teeth:$("teeth"),
+  cheekL:$("cheekL"), cheekR:$("cheekR")
+};
+const lerp=(a,b,k)=>a+(b-a)*k;
+
+function mouthPaths(open, smile, width){
+  const cx=200, cy=272, w=24*width, s=smile*7, o=open*20;
+  const lx=cx-w, rx=cx+w, cyC = cy - s; // corners
+  // outer lips
+  const upperTop = cy - 6 - o*0.15, upperIn = cy - 1 - o*0.35, lowerIn = cy + 1 + o*0.9 - s*0.3, lowerBot = cy + 9 + o*1.05 - s*0.3;
+  const lips = `M${lx} ${cyC}
+    C${cx-w*0.6} ${upperTop-2} ${cx-6} ${upperTop-3} ${cx} ${upperTop+1}
+    C${cx+6} ${upperTop-3} ${cx+w*0.6} ${upperTop-2} ${rx} ${cyC}
+    C${cx+w*0.5} ${upperIn} ${cx-w*0.5} ${upperIn} ${lx} ${cyC} Z
+    M${lx} ${cyC}
+    C${cx-w*0.5} ${lowerIn} ${cx+w*0.5} ${lowerIn} ${rx} ${cyC}
+    C${cx+w*0.6} ${lowerBot} ${cx-w*0.6} ${lowerBot} ${lx} ${cyC} Z`;
+  const inner = `M${lx+1} ${cyC} C${cx-w*0.5} ${upperIn} ${cx+w*0.5} ${upperIn} ${rx-1} ${cyC} C${cx+w*0.5} ${lowerIn} ${cx-w*0.5} ${lowerIn} ${lx+1} ${cyC} Z`;
+  const tTop = upperIn+0.5, tBot = Math.min(upperIn + 2 + o*0.35, lowerIn);
+  const teeth = o>2 ? `M${cx-w*0.55} ${tTop+1} C${cx-w*0.3} ${tTop-1} ${cx+w*0.3} ${tTop-1} ${cx+w*0.55} ${tTop+1} L${cx+w*0.5} ${tBot} C${cx+w*0.2} ${tBot+1} ${cx-w*0.2} ${tBot+1} ${cx-w*0.5} ${tBot} Z` : "";
+  return {lips, inner, teeth};
+}
+
+function frame(now){
+  const t = now/1000;
+  // mode-driven targets
+  if (face.mode==="listening"){ face.tiltTarget = 4; }
+  else if (face.mode==="thinking"){ face.tiltTarget = -2.5; }
+  else { face.tiltTarget = 0; }
+
+  // gaze & saccades
+  if (now > face.nextSaccade){
+    if (face.mode==="thinking"){ face.gazeTX = 3 + Math.random()*2; face.gazeTY = -4 - Math.random()*2; }
+    else if (face.mode==="speaking" || face.mode==="listening"){ face.gazeTX = (Math.random()-.5)*2.5; face.gazeTY = (Math.random()-.5)*1.5; }
+    else { face.gazeTX = (Math.random()-.5)*6; face.gazeTY = (Math.random()-.5)*3; }
+    face.nextSaccade = now + 900 + Math.random()*(face.mode==="idle"?3200:1800);
+  }
+  face.gazeX = lerp(face.gazeX, face.gazeTX, .35); face.gazeY = lerp(face.gazeY, face.gazeTY, .35);
+
+  // blink
+  if (now > face.nextBlink && !face.blinkStart){ face.blinkStart = now; }
+  if (face.blinkStart){
+    const p = (now - face.blinkStart)/160;
+    face.blink = p<0.5 ? p*2 : Math.max(0, 2-p*2);
+    if (p>=1){ face.blinkStart=0; face.blink=0; face.nextBlink = now + (Math.random()<.15? 180 : 2000+Math.random()*4000); }
+  }
+
+  // mouth
+  if (face.mode==="speaking"){
+    const syll = Math.abs(Math.sin(t*10.5)) * (0.55+0.45*Math.sin(t*3.1+1));
+    const fresh = Math.max(0, 1 - (now-face.wordStart)/Math.max(220, face.wordLen*70));
+    face.openTarget = 0.15 + syll*0.55 + face.vowelBoost*0.3*fresh;
+  } else face.openTarget = 0;
+  face.open = lerp(face.open, face.openTarget, face.mode==="speaking" ? .45 : .2);
+  face.smile = lerp(face.smile, face.smileTarget - (face.mode==="speaking"?0.1:0), .08);
+  face.brow = lerp(face.brow, face.browTarget + (face.mode==="listening"?0.2:0), .08);
+  face.tilt = lerp(face.tilt, face.tiltTarget, .05);
+
+  // apply
+  const sway = Math.sin(t*0.6)*1.2 + Math.sin(t*0.23)*0.8;
+  const nod = face.mode==="speaking" ? Math.sin(t*2.2)*1.2 : Math.sin(t*0.5)*0.6;
+  els.head.setAttribute("transform", `rotate(${(sway+face.tilt).toFixed(2)} 200 320) translate(0 ${nod.toFixed(2)})`);
+  const breath = 1 + Math.sin(t*1.4)*0.006;
+  els.body.setAttribute("transform", `translate(200 470) scale(${breath.toFixed(4)}) translate(-200 -470)`);
+  const gx = face.gazeX.toFixed(2), gy = face.gazeY.toFixed(2);
+  els.irisL.setAttribute("transform", `translate(${gx} ${gy})`);
+  els.irisR.setAttribute("transform", `translate(${gx} ${gy})`);
+  const lidBase = face.mood==="concerned"? 6 : (face.mood==="smile"||face.mood==="playful") ? 4 : 3;
+  const lidH = lidBase + face.blink*24;
+  els.lidL.setAttribute("height", lidH.toFixed(1)); els.lidR.setAttribute("height", lidH.toFixed(1));
+  const b = face.brow*6;
+  els.browL.setAttribute("transform", `translate(0 ${(-b).toFixed(2)}) rotate(${(face.mood==="concerned"?-6:0)} 157 174)`);
+  els.browR.setAttribute("transform", `translate(0 ${(-b - (face.mood==="playful"?3:0)).toFixed(2)}) rotate(${(face.mood==="concerned"?6:0)} 243 174)`);
+  const mp = mouthPaths(face.open, face.smile, 1 + face.smile*0.12 - face.open*0.12);
+  els.lips.setAttribute("d", mp.lips); els.mouthIn.setAttribute("d", mp.inner); els.teeth.setAttribute("d", mp.teeth);
+  const cheek = (0.18 + Math.max(0,face.smile)*0.18).toFixed(2);
+  els.cheekL.setAttribute("opacity", cheek); els.cheekR.setAttribute("opacity", cheek);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setMood("warm");
+
+/* ============ Speech output ============ */
+let voices = [];
+function loadVoices(){
+  voices = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  fillVoiceSelect($("s_voiceEn"), "en", S.voiceEn);
+  fillVoiceSelect($("s_voiceDe"), "de", S.voiceDe);
+}
+function voiceScore(v){
+  const n=(v.name+" "+(v.voiceURI||"")).toLowerCase();
+  let s=0; if(/premium/.test(n)) s+=3; if(/enhanced/.test(n)) s+=2;
+  if(/female|ava|zoe|samantha|serena|kate|anna|petra|helena|marlene|vicki|karen|moira|tessa|allison|susan/.test(n)) s+=1;
+  if(/novelty|eloquence|bad news|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|organ|jester|superstar|wobble|albert|fred|junior|ralph|grandpa|grandma|reed|rocko|sandy|shelley|flo|eddy/.test(n)) s-=5;
+  return s;
+}
+function fillVoiceSelect(sel, prefix, chosen){
+  if(!sel) return;
+  const list = voices.filter(v => (v.lang||"").toLowerCase().startsWith(prefix)).sort((a,b)=>voiceScore(b)-voiceScore(a));
+  sel.innerHTML = "";
+  const auto = document.createElement("option"); auto.value=""; auto.textContent="Automatic (best available)"; sel.appendChild(auto);
+  list.forEach(v=>{ const o=document.createElement("option"); o.value=v.voiceURI||v.name; o.textContent=`${v.name} (${v.lang})`; if(o.value===chosen) o.selected=true; sel.appendChild(o); });
+}
+function pickVoice(lang){
+  const prefix = lang==="de" ? "de" : "en";
+  const chosen = lang==="de" ? S.voiceDe : S.voiceEn;
+  if (chosen){ const v = voices.find(v => (v.voiceURI||v.name)===chosen); if (v) return v; }
+  const list = voices.filter(v => (v.lang||"").toLowerCase().startsWith(prefix)).sort((a,b)=>voiceScore(b)-voiceScore(a));
+  if (prefix==="en"){ const gb = list.find(v=>/en-gb/i.test(v.lang) && voiceScore(v)>0); if (gb && !list[0].name.match(/premium|enhanced/i)) return gb; }
+  return list[0] || null;
+}
+if (window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+function detectLang(text){
+  const t = " " + text.toLowerCase() + " ";
+  let de = (t.match(/[äöüß]/g)||[]).length*2;
+  ["ich","und","nicht","das","ist","du","wir","sie","mit","für","auf","eine","der","die","heute","morgen","termin","woche","gerne","genau","noch"].forEach(w=>{ if (t.includes(" "+w+" ")) de++; });
+  let en = 0;
+  ["the","and","you","is","are","to","of","it","that","with","for","your","this","today","week"].forEach(w=>{ if (t.includes(" "+w+" ")) en++; });
+  return de > en ? "de" : "en";
+}
+
+const VOWELS = /[aeiouäöüy]/i;
+function speak(text){
+  return new Promise(resolve=>{
+    if (!window.speechSynthesis || !text){ resolve(); return; }
+    speechSynthesis.cancel();
+    // split into sentences for smoother iOS playback
+    const parts = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
+    const lang = detectLang(text);
+    const voice = pickVoice(lang);
+    let i = 0;
+    face.mode = "speaking"; setStatus("Speaking… tap to interrupt");
+    const next = ()=>{
+      if (i >= parts.length){ face.mode="idle"; setStatus("Tap the mic to talk"); resolve(); return; }
+      const chunk = parts[i++].trim(); if(!chunk){ next(); return; }
+      const u = new SpeechSynthesisUtterance(chunk);
+      if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = lang==="de" ? "de-DE" : "en-GB";
+      u.rate = Number(S.rate)||1; u.pitch = Number(S.pitch)||1;
+      u.onboundary = e=>{
+        const rest = chunk.slice(e.charIndex||0); const word = (rest.match(/^\S+/)||[""])[0];
+        face.wordStart = performance.now(); face.wordLen = word.length || 3;
+        face.vowelBoost = VOWELS.test(word.slice(0,2)) ? 1 : 0.5;
+      };
+      u.onend = next; u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+function stopSpeaking(){ if (window.speechSynthesis) speechSynthesis.cancel(); face.mode="idle"; }
+
+/* ============ Speech input ============ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function startListening(){
+  stopSpeaking();
+  if (!SR){ setStatus("Voice input not available here – use the keyboard mic"); $("text").focus(); return; }
+  rec = new SR(); rec.lang = S.lang || "en-GB"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  let finalText = "", interimText = "";
+  rec.onresult = e=>{
+    let interim = "";
+    for (let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i]; if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+    }
+    interimText = interim;
+    captionEl.textContent = (finalText + " " + interim).trim();
+  };
+  rec.onerror = e=>{ setStatus(e.error==="not-allowed" ? "Microphone blocked – allow it in Safari settings" : "Didn't catch that – try again"); };
+  rec.onend = ()=>{
+    listening=false; $("mic").classList.remove("on");
+    if (face.mode==="listening") face.mode="idle";
+    const txt = (finalText.trim() || interimText.trim());
+    if (txt) send(txt); else setStatus("Tap the mic to talk");
+  };
+  try{ rec.start(); listening=true; $("mic").classList.add("on"); face.mode="listening"; setMood(face.mood); setStatus("Listening…"); captionEl.textContent=""; }
+  catch(e){ setStatus("Couldn't start the mic"); }
+}
+function stopListening(){ if (rec && listening){ try{ rec.stop(); }catch(e){} } }
+
+/* ============ Brain ============ */
+function nowString(){
+  const d = new Date();
+  return d.toLocaleString("en-GB",{weekday:"long", year:"numeric", month:"long", day:"numeric", hour:"2-digit", minute:"2-digit"});
+}
+function systemPrompt(){
+  let p = (S.persona || DEFAULT_PERSONA) + "\n" + TOOL_RULES;
+  p += `\n\nCONTEXT\nThe user's name is ${S.user||"the user"}. Current local date and time: ${nowString()}.`;
+  if (S.about) p += `\n\nABOUT THE USER\n${S.about}`;
+  if (S.memory) p += `\n\nNOTES THE USER APPROVED YOU TO REMEMBER\n${S.memory}`;
+  if (calendar && calendar.text){
+    const age = Math.round((Date.now()-calendar.ts)/3600000);
+    p += `\n\nCALENDAR (snapshot from ${age<1?"less than an hour":age+" hours"} ago; may be out of date)\n${calendar.text}`;
+  } else p += `\n\nCALENDAR\nNot loaded in this session. If asked about the schedule, say you don't have the calendar right now.`;
+  return p;
+}
+
+async function askBrain(userText){
+  if (!S.key) throw new Error("NO_KEY");
+  const msgs = convo.slice(-24);
+  if (S.provider === "gemini"){
+    const model = (S.model||"gemini-flash-latest").replace(/^models\//,"");
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const body = {
+      system_instruction:{ parts:[{ text: systemPrompt() }] },
+      contents: msgs.map(m=>({ role: m.role==="assistant" ? "model" : "user", parts:[{ text:m.content }] })),
+      generationConfig:{ temperature:0.85, maxOutputTokens:2048 }
+    };
+    const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json", "x-goog-api-key": S.key }, body: JSON.stringify(body) });
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || ("HTTP "+r.status));
+    const parts = (((j.candidates||[])[0]||{}).content||{}).parts || [];
+    const txt = parts.filter(p=>!p.thought && p.text).map(p=>p.text).join("").trim();
+    if (!txt) throw new Error("Empty reply (try another model ID)");
+    return txt;
+  } else {
+    const base = (S.base || DEFAULTS.base).replace(/\/+$/,"");
+    const r = await fetch(base + "/chat/completions", {
+      method:"POST", headers:{ "Content-Type":"application/json", "Authorization":"Bearer "+S.key },
+      body: JSON.stringify({ model: S.model || "openai/gpt-oss-120b", temperature:0.85, max_tokens:1024,
+        messages:[{ role:"system", content: systemPrompt() }, ...msgs.map(m=>({ role:m.role, content:m.content }))] })
+    });
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok) throw new Error((j.error && (j.error.message||j.error)) || ("HTTP "+r.status));
+    const txt = (((j.choices||[])[0]||{}).message||{}).content || "";
+    if (!txt.trim()) throw new Error("Empty reply");
+    return txt.trim();
+  }
+}
+
+function parseReply(raw){
+  let mood = "warm"; const events = []; const memories = [];
+  let text = raw.replace(/\[mood:\s*([a-z]+)\]/gi, (_,m)=>{ mood = m.toLowerCase(); return ""; });
+  text = text.replace(/<event>([\s\S]*?)<\/event>/gi, (_,j)=>{ try{ events.push(JSON.parse(j.trim())); }catch(e){} return ""; });
+  text = text.replace(/<remember>([\s\S]*?)<\/remember>/gi, (_,m)=>{ if(m.trim()) memories.push(m.trim()); return ""; });
+  const spoken = text.replace(/[*_#`>|]/g,"").replace(/\[(.*?)\]\((.*?)\)/g,"$1").replace(/\s+/g," ").trim();
+  return { mood, events, memories, spoken };
+}
+
+let busy = false;
+async function send(userText){
+  userText = (userText||"").trim(); if (!userText || busy) return;
+  busy = true; stopSpeaking();
+  convo.push({ role:"user", content:userText }); saveHistory(); renderTranscript();
+  captionEl.textContent = ""; face.mode = "thinking"; setMood("thinking"); setStatus("Thinking…");
+  try{
+    const raw = await askBrain(userText);
+    const r = parseReply(raw);
+    convo.push({ role:"assistant", content: raw }); saveHistory(); renderTranscript();
+    setMood(r.mood); captionEl.textContent = r.spoken;
+    r.events.forEach(showEventCard); r.memories.forEach(showMemoryCard);
+    busy = false;
+    await speak(r.spoken);
+  }catch(err){
+    busy = false; face.mode="idle"; setMood("concerned");
+    convo.pop(); saveHistory(); renderTranscript();
+    const msg = String(err.message||err);
+    if (msg==="NO_KEY"){ captionEl.textContent = "I need a brain first: open Settings and paste your free API key."; openSettings(); }
+    else if (/429|quota|rate/i.test(msg)){ captionEl.textContent = "I've hit the free limit for the moment. Give me a minute, or try again later today."; }
+    else captionEl.textContent = "Something went wrong: " + msg;
+    setStatus("Tap the mic to talk");
+  }
+}
+function saveHistory(){ if (convo.length>60) convo = convo.slice(-60); store.set("history", convo); }
+
+/* ============ Approval cards ============ */
+function pad(n){ return String(n).padStart(2,"0"); }
+function parseLocal(s){
+  if(!s) return null; const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); if(!m) return null;
+  return { y:+m[1], mo:+m[2], d:+m[3], h: m[4]!==undefined ? +m[4] : null, mi: m[5]!==undefined ? +m[5] : null };
+}
+function fmtNice(p){
+  if(!p) return "";
+  const d = new Date(p.y, p.mo-1, p.d, p.h||0, p.mi||0);
+  const day = d.toLocaleDateString("en-GB",{weekday:"short", day:"numeric", month:"short"});
+  return p.h===null ? day : `${day}, ${pad(p.h)}:${pad(p.mi)}`;
+}
+function icsDate(p, allDay){ return allDay || p.h===null ? `${p.y}${pad(p.mo)}${pad(p.d)}` : `${p.y}${pad(p.mo)}${pad(p.d)}T${pad(p.h)}${pad(p.mi)}00`; }
+function icsEsc(s){ return String(s||"").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;"); }
+function buildICS(ev){
+  const s = parseLocal(ev.start); let e = parseLocal(ev.end);
+  const allDay = !!ev.allDay || (s && s.h===null);
+  if (!e){
+    const d = new Date(s.y, s.mo-1, s.d, s.h||0, s.mi||0); if (allDay) d.setDate(d.getDate()+1); else d.setHours(d.getHours()+1);
+    e = { y:d.getFullYear(), mo:d.getMonth()+1, d:d.getDate(), h: allDay?null:d.getHours(), mi: allDay?null:d.getMinutes() };
+  } else if (allDay && e.y===s.y && e.mo===s.mo && e.d===s.d){
+    const d = new Date(e.y, e.mo-1, e.d+1); e = { y:d.getFullYear(), mo:d.getMonth()+1, d:d.getDate(), h:null, mi:null };
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");
+  const lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Elena//EN","BEGIN:VEVENT",
+    "UID:"+Date.now()+"-"+Math.random().toString(36).slice(2)+"@elena","DTSTAMP:"+stamp,
+    (allDay?"DTSTART;VALUE=DATE:":"DTSTART:")+icsDate(s,allDay), (allDay?"DTEND;VALUE=DATE:":"DTEND:")+icsDate(e,allDay),
+    "SUMMARY:"+icsEsc(ev.title||"Event")];
+  if (ev.location) lines.push("LOCATION:"+icsEsc(ev.location));
+  if (ev.notes) lines.push("DESCRIPTION:"+icsEsc(ev.notes));
+  lines.push("END:VEVENT","END:VCALENDAR");
+  return lines.join("\r\n");
+}
+function showEventCard(ev){
+  const s = parseLocal(ev.start); if (!s) return;
+  const e = parseLocal(ev.end);
+  const card = document.createElement("div"); card.className="card";
+  const when = fmtNice(s) + (e && e.h!==null && s.h!==null ? `–${pad(e.h)}:${pad(e.mi)}` : "");
+  card.innerHTML = `<h4>Add to your calendar?</h4><p></p><div class="row"></div>`;
+  card.querySelector("p").textContent = `${ev.title||"Event"}\n${when}${ev.location?"\n"+ev.location:""}${ev.notes?"\n"+ev.notes:""}`;
+  const row = card.querySelector(".row");
+  const b1 = mkBtn("Approve & add", ()=>{
+    const payload = JSON.stringify({ title:ev.title||"Event", start:ev.start, end:ev.end||"", allDay:!!ev.allDay || s.h===null, location:ev.location||"", notes:ev.notes||"" });
+    location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(S.shortcut||"Add Elena Event") + "&input=text&text=" + encodeURIComponent(payload);
+    card.querySelector("h4").textContent = "Sent to your Shortcut ✓";
+  });
+  const b2 = mkBtn(".ics file", ()=>{
+    const blob = new Blob([buildICS(ev)], { type:"text/calendar" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (ev.title||"event").replace(/[^\w\- ]+/g,"").slice(0,40) + ".ics";
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }, true);
+  const b3 = mkBtn("Dismiss", ()=>card.remove(), true);
+  row.append(b1,b2,b3); cardsEl.prepend(card);
+}
+function showMemoryCard(note){
+  const card = document.createElement("div"); card.className="card";
+  card.innerHTML = `<h4>Let Elena remember this?</h4><p></p><div class="row"></div>`;
+  card.querySelector("p").textContent = note;
+  const row = card.querySelector(".row");
+  row.append(mkBtn("Remember", ()=>{ S.memory = (S.memory ? S.memory.trim()+"\n" : "") + "- " + note; saveSettings(); card.remove(); }),
+             mkBtn("No thanks", ()=>card.remove(), true));
+  cardsEl.prepend(card);
+}
+function mkBtn(label, fn, ghost){ const b=document.createElement("button"); b.className="btn"+(ghost?" ghost":""); b.textContent=label; b.onclick=fn; return b; }
+
+/* ============ Transcript ============ */
+function renderTranscript(){
+  transcriptEl.innerHTML = "";
+  if (!convo.length){ transcriptEl.innerHTML = '<p class="m u">No conversation yet.</p>'; return; }
+  convo.forEach(m=>{
+    const p = document.createElement("p"); p.className = "m " + (m.role==="user"?"u":"a");
+    p.textContent = (m.role==="user" ? (S.user||"You") : "Elena") + ": " + (m.role==="assistant" ? parseReply(m.content).spoken : m.content);
+    transcriptEl.appendChild(p);
+  });
+  transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+/* ============ Settings ============ */
+const FIELDS = ["provider","key","model","base","lang","voiceEn","voiceDe","rate","pitch","user","about","memory","persona","shortcut"];
+function openSettings(){
+  FIELDS.forEach(f=>{ const el=$("s_"+f); if(el) el.value = S[f] ?? ""; });
+  loadVoices();
+  $("calInfo").textContent = calendar && calendar.text
+    ? `Calendar loaded ${new Date(calendar.ts).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})} (${calendar.text.split("\n").filter(Boolean).length} lines). Run your “Talk to Elena” Shortcut to refresh.`
+    : "No calendar loaded yet. Open Elena via your “Talk to Elena” Shortcut to load it.";
+  $("settings").style.display = "block";
+}
+function saveSettings(){ store.set("settings", S); }
+function closeSettings(){
+  FIELDS.forEach(f=>{ const el=$("s_"+f); if(el) S[f] = el.value; });
+  if (S.provider==="gemini" && (!S.model || /gpt|llama|qwen/i.test(S.model))) S.model = "gemini-flash-latest";
+  if (S.provider==="openai" && (!S.model || /^gemini/i.test(S.model))) S.model = "openai/gpt-oss-120b";
+  saveSettings(); $("settings").style.display = "none"; renderTranscript();
+}
+
+/* ============ Wire up ============ */
+$("mic").onclick = ()=>{ if (listening) stopListening(); else startListening(); };
+$("send").onclick = ()=>{ const v=$("text").value; $("text").value=""; $("text").blur(); send(v); };
+$("text").addEventListener("keydown", e=>{ if (e.key==="Enter"){ e.preventDefault(); $("send").click(); } });
+$("stage").addEventListener("click", e=>{ if (e.target.closest("#transcript")) return; if (face.mode==="speaking"){ stopSpeaking(); setStatus("Tap the mic to talk"); } });
+$("btnSettings").onclick = openSettings;
+$("closeSettings").onclick = closeSettings;
+$("btnTranscript").onclick = ()=>{ const on = transcriptEl.style.display==="block"; transcriptEl.style.display = on ? "none" : "block"; if(!on) renderTranscript(); };
+$("transcript").onclick = ()=>{ transcriptEl.style.display="none"; };
+$("testVoice").onclick = ()=>{ FIELDS.forEach(f=>{ const el=$("s_"+f); if(el) S[f]=el.value; }); speak("Hi, I'm Elena. Lovely to meet you."); };
+$("resetPersona").onclick = ()=>{ $("s_persona").value = DEFAULT_PERSONA; };
+$("clearCal").onclick = ()=>{ calendar=null; store.set("calendar", null); $("calInfo").textContent="Calendar cleared."; };
+$("newConvo").onclick = ()=>{ convo=[]; saveHistory(); renderTranscript(); captionEl.textContent=""; cardsEl.innerHTML=""; closeSettings(); };
+
+/* first run */
+if (!S.key){ captionEl.textContent = "Hi, I'm Elena. Open Settings ⚙︎ and paste your free API key so I can think."; }
+else if (calendar && calendar.text && Date.now()-calendar.ts < 60000){ captionEl.textContent = "Calendar updated. Tap the mic and let's plan."; }
+</script>
+</body>
+</html>
